@@ -1,6 +1,8 @@
 class Account:
-    def __init__(self, name, balance = 0):
+
+    def __init__(self, name, password, balance = 0):
         self.__account_name = name
+        self.__account_password = password
         self.__account_balance = balance
         self.set_balance(self.__account_balance)
 
@@ -30,6 +32,9 @@ class Account:
     def get_name(self):
         return self.__account_name
 
+    def get_password(self):
+        return self.__account_password
+
     def set_name(self, name):
         self.__account_name = name
 
@@ -41,9 +46,12 @@ class SavingAccount(Account):
     minimum = 100
     rate = .02
 
-    def __init__(self, name):
-        super().__init__(name, self.minimum)
-        self.__deposit_count = 0
+    def __init__(self, name, password, balance = 0, count = 0):
+        if balance < self.minimum:
+            super().__init__(name, password, self.minimum)
+        else:
+            super().__init__(name, password, balance)
+        self.__deposit_count = count
 
     def apply_interest(self, count):
         if count % 5 == 0:
@@ -69,6 +77,9 @@ class SavingAccount(Account):
             super().set_balance(self.minimum)
         else:
             super().set_balance(balance)
+
+    def get_count(self):
+        return self.__deposit_count
 
     def __str__(self):
         return f'SAVING ACCOUNT: {super().__str__()}'
