@@ -10,7 +10,7 @@ class Logic(QMainWindow, Ui_MainWindow):
     if not Path('accounts.csv').is_file():
         with open(Path('accounts.csv'), 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
-            writer.writerow(['Admin', 'Password', 0, False, -1])
+            writer.writerow(['Admin', 'Password', 0, False, -2])
 
     def __init__(self):
         super().__init__()
@@ -33,6 +33,8 @@ class Logic(QMainWindow, Ui_MainWindow):
         self.loadAccountButton.clicked.connect(lambda : self.accountAccess(False, True))
         self.createSavingsButton.clicked.connect(lambda : self.accountAccess(True, False))
         self.loadSavingsButton.clicked.connect(lambda : self.accountAccess(True, True))
+        self.depositButton.clicked.connect(lambda : self.money(True))
+        self.withdrawalButton.clicked.connect(lambda : self.money(False))
         self.logOutButton.clicked.connect(lambda : self.logOut())
 
 
@@ -90,8 +92,39 @@ class Logic(QMainWindow, Ui_MainWindow):
             self.usernameInput.setText('')
             self.passowrdInput.setText('')
 
+    def money(self, isDeposit):
+        if isDeposit and self.isSavings:
+            successful = self.savings_list[self.account_number].deposit(float(self.amountInput.text().strip()))
+            if successful:
+                self.balanceDisplay.setText(f"Account Balance: {self.savings_list[self.account_number].get_balance()}")
+                self.actionFeedback.setText("Account deposit successful")
+            else:
+                self.actionFeedback.setText("Account deposit failed")
+        elif isDeposit and not self.isSavings:
+            successful = self.account_list[self.account_number].deposit(float(self.amountInput.text().strip()))
+            if successful:
+                self.balanceDisplay.setText(f"Account Balance: {self.account_list[self.account_number].get_balance()}")
+                self.actionFeedback.setText("Account deposit successful")
+            else:
+                self.actionFeedback.setText("Account deposit failed")
+        elif not isDeposit and self.isSavings:
+            successful = self.savings_list[self.account_number].withdraw(float(self.amountInput.text().strip()))
+            if successful:
+                self.balanceDisplay.setText(f"Account Balance: {self.savings_list[self.account_number].get_balance()}")
+                self.actionFeedback.setText("Account withdrawal successful")
+            else:
+                self.actionFeedback.setText("Account withdrawal failed")
+        else:
+            successful = self.account_list[self.account_number].withdraw(float(self.amountInput.text().strip()))
+            if successful:
+                self.balanceDisplay.setText(f"Account Balance: {self.account_list[self.account_number].get_balance()}")
+                self.actionFeedback.setText("Account withdrawal successful")
+            else:
+                self.actionFeedback.setText("Account withdrawal failed")
+        self.amountInput.setText('')
+
     def logOut(self):
-        all_accounts = self.savings_list + self.account_list
+        all_accounts = self.account_list + self.savings_list
         with open('accounts.csv', 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
             for a in all_accounts:
