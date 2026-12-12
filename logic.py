@@ -1,26 +1,31 @@
 import csv
 from PyQt6.QtWidgets import *
 from pathlib import Path
-import accounts
 from gui import *
 from accounts import *
 
 class Logic(QMainWindow, Ui_MainWindow):
-
+    """
+    Class to connect the logic from the account objects to the ui
+    Opens an accounts.csv with an admin account if path not found
+    """
     if not Path('accounts.csv').is_file():
         with open(Path('accounts.csv'), 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
             writer.writerow(['Admin', 'Password', 0, False, -2])
 
-    def __init__(self):
+    def __init__(self) -> None:
+        """
+        Method to load accounts and link buttons to functions
+        """
         super().__init__()
         self.setupUi(self)
 
-        self.isSavings = False
-        self.account_number = 0
+        self.isSavings: bool = False
+        self.account_number: int = 0
 
-        self.account_list = []
-        self.savings_list = []
+        self.account_list: list = []
+        self.savings_list: list = []
         with open('accounts.csv', 'r') as f:
             r = csv.reader(f)
             for row in r:
@@ -29,16 +34,21 @@ class Logic(QMainWindow, Ui_MainWindow):
                 else:
                     self.account_list.append(Account(row[0], row[1], float(row[2])))
 
-        self.createAccountButton.clicked.connect(lambda : self.accountAccess(False, False))
-        self.loadAccountButton.clicked.connect(lambda : self.accountAccess(False, True))
-        self.createSavingsButton.clicked.connect(lambda : self.accountAccess(True, False))
-        self.loadSavingsButton.clicked.connect(lambda : self.accountAccess(True, True))
+        self.createAccountButton.clicked.connect(lambda : self.account_access(False, False))
+        self.loadAccountButton.clicked.connect(lambda : self.account_access(False, True))
+        self.createSavingsButton.clicked.connect(lambda : self.account_access(True, False))
+        self.loadSavingsButton.clicked.connect(lambda : self.account_access(True, True))
         self.depositButton.clicked.connect(lambda : self.money(True))
         self.withdrawalButton.clicked.connect(lambda : self.money(False))
-        self.logOutButton.clicked.connect(lambda : self.logOut())
+        self.logOutButton.clicked.connect(lambda : self.log_out())
 
 
-    def accountAccess(self, savings, loading):
+    def account_access(self, savings: bool, loading: bool) -> None:
+        """
+        Method dealing with saving and loading accounts
+        :param savings: true if savings account, false if not
+        :param loading: true if loading account, false if creating
+        """
         self.account_number = 0
         name = self.usernameInput.text().strip()
         password = self.passowrdInput.text().strip()
@@ -71,11 +81,16 @@ class Logic(QMainWindow, Ui_MainWindow):
             self.passowrdInput.setText('')
 
         if (not loading) and (not exists):
-            if savings:
-                self.savings_list.append(SavingAccount(self.usernameInput.text().strip(), self.passowrdInput.text().strip()))
-            else:
-                self.account_list.append(Account(self.usernameInput.text().strip(), self.passowrdInput.text().strip()))
-            success = True
+            try:
+                if savings:
+                    self.savings_list.append(SavingAccount(self.usernameInput.text().strip(), self.passowrdInput.text().strip()))
+                else:
+                    self.account_list.append(Account(self.usernameInput.text().strip(), self.passowrdInput.text().strip()))
+                success = True
+            except ValueError:
+                self.accountFeedback.setText("Name and password cannot be empty")
+                self.usernameInput.setText('')
+                self.passowrdInput.setText('')
 
         if success:
             if savings:
@@ -92,38 +107,49 @@ class Logic(QMainWindow, Ui_MainWindow):
             self.usernameInput.setText('')
             self.passowrdInput.setText('')
 
-    def money(self, isDeposit):
-        if isDeposit and self.isSavings:
-            successful = self.savings_list[self.account_number].deposit(float(self.amountInput.text().strip()))
-            if successful:
-                self.balanceDisplay.setText(f"Account Balance: {self.savings_list[self.account_number].get_balance()}")
-                self.actionFeedback.setText("Account deposit successful")
+    def money(self, is_deposit: bool) -> None:
+        """
+        Method to handle feedback and interactions for deposits and withdrawals
+        :param is_deposit: boolean to determine a deposit or withdrawal
+        """
+        try:
+            if is_deposit and self.isSavings:
+                successful: bool = self.savings_list[self.account_number].deposit(float(self.amountInput.text().strip()))
+                if successful:
+                    self.balanceDisplay.setText(f"Account Balance: {self.savings_list[self.account_number].get_balance()}")
+                    self.actionFeedback.setText("Account deposit successful")
+                else:
+                    self.actionFeedback.setText("Account deposit failed")
+            elif is_deposit and not self.isSavings:
+                successful = self.account_list[self.account_number].deposit(float(self.amountInput.text().strip()))
+                if successful:
+                    self.balanceDisplay.setText(f"Account Balance: {self.account_list[self.account_number].get_balance()}")
+                    self.actionFeedback.setText("Account deposit successful")
+                else:
+                    self.actionFeedback.setText("Account deposit failed")
+            elif not is_deposit and self.isSavings:
+                successful = self.savings_list[self.account_number].withdraw(float(self.amountInput.text().strip()))
+                if successful:
+                    self.balanceDisplay.setText(f"Account Balance: {self.savings_list[self.account_number].get_balance()}")
+                    self.actionFeedback.setText("Account withdrawal successful")
+                else:
+                    self.actionFeedback.setText("Account withdrawal failed")
             else:
-                self.actionFeedback.setText("Account deposit failed")
-        elif isDeposit and not self.isSavings:
-            successful = self.account_list[self.account_number].deposit(float(self.amountInput.text().strip()))
-            if successful:
-                self.balanceDisplay.setText(f"Account Balance: {self.account_list[self.account_number].get_balance()}")
-                self.actionFeedback.setText("Account deposit successful")
-            else:
-                self.actionFeedback.setText("Account deposit failed")
-        elif not isDeposit and self.isSavings:
-            successful = self.savings_list[self.account_number].withdraw(float(self.amountInput.text().strip()))
-            if successful:
-                self.balanceDisplay.setText(f"Account Balance: {self.savings_list[self.account_number].get_balance()}")
-                self.actionFeedback.setText("Account withdrawal successful")
-            else:
-                self.actionFeedback.setText("Account withdrawal failed")
-        else:
-            successful = self.account_list[self.account_number].withdraw(float(self.amountInput.text().strip()))
-            if successful:
-                self.balanceDisplay.setText(f"Account Balance: {self.account_list[self.account_number].get_balance()}")
-                self.actionFeedback.setText("Account withdrawal successful")
-            else:
-                self.actionFeedback.setText("Account withdrawal failed")
-        self.amountInput.setText('')
+                successful = self.account_list[self.account_number].withdraw(float(self.amountInput.text().strip()))
+                if successful:
+                    self.balanceDisplay.setText(f"Account Balance: {self.account_list[self.account_number].get_balance()}")
+                    self.actionFeedback.setText("Account withdrawal successful")
+                else:
+                    self.actionFeedback.setText("Account withdrawal failed")
+            self.amountInput.setText('')
+        except ValueError:
+            self.actionFeedback.setText("Please enter valid input")
+            self.amountInput.setText('')
 
-    def logOut(self):
+    def log_out(self) -> None:
+        """
+        Method to save the account information and return to login screen
+        """
         all_accounts = self.account_list + self.savings_list
         with open('accounts.csv', 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
